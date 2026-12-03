@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GTA 6 Interactive Map – Leonida</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#ff6b35">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: #0a1628; color: #e8e8e8; height: 100vh; overflow: hidden; }
+#app { display: flex; height: 100vh; }
+#map { flex: 1; height: 100%; }
+#sidebar { width: 380px; height: 100%; background: #0f1f35; overflow-y: auto; padding: 16px; border-left: 1px solid #1a3a5c; display: flex; flex-direction: column; }
+@media (max-width: 900px) {
+  #app { flex-direction: column; }
+  #sidebar { width: 100%; height: 40vh; border-left: none; border-top: 1px solid #1a3a5c; }
+  #map { height: 60vh; }
+}
+h1 { margin: 0 0 8px 0; color: #ff6b35; font-size: 1.4rem; }
+.subtitle { font-size: 0.85rem; color: #aaa; margin-bottom: 12px; }
+#search { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #1a3a5c; background: #152a45; color: white; margin-bottom: 12px; }
+.filters { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.filter-btn { padding: 6px 10px; background: #1a3a5c; color: white; border: none; border-radius: 6px; cursor: pointer; font-size: 0.8rem; }
+.filter-btn.active { background: #ff6b35; }
+.progress { background: #152a45; padding: 10px; border-radius: 8px; margin-bottom: 12px; font-size: 0.9rem; }
+.progress-bar { height: 6px; background: #1a3a5c; border-radius: 3px; margin-top: 6px; overflow: hidden; }
+.progress-fill { height: 100%; background: #4ecdc4; width: 0%; transition: width 0.3s; }
+#list { flex: 1; overflow-y: auto; }
+.location-item { margin: 8px 0; padding: 10px; background: #152a45; border-radius: 8px; cursor: pointer; border-left: 4px solid #4ecdc4; position: relative; }
+.location-item.found { opacity: 0.6; border-left-color: #666; }
+.location-item:hover { background: #1e3a5f; }
+.location-item h3 { margin: 0 0 4px 0; font-size: 0.95rem; }
+.location-item p { margin: 0; font-size: 0.8rem; color: #bbb; }
+.found-check { position: absolute; right: 10px; top: 10px; color: #4ecdc4; }
+.note { font-size: 0.75rem; color: #888; margin-top: 16px; }
+.leaflet-popup-content { margin: 8px 12px; }
+.popup-content h3 { margin: 0 0 8px 0; color: #ff6b35; }
+.popup-content .reward { color: #4ecdc4; font-weight: 600; }
+.found-btn { margin-top: 8px; padding: 6px 12px; background: #4ecdc4; color: #0a1628; border: none; border-radius: 4px; cursor: pointer; font-weight: 600; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="map"></div>
+  <div id="sidebar">
+    <h1>GTA 6 Leonida Map</h1>
+    <p class="subtitle">Hidden stashes, secrets & more. Progress saved locally.</p>
+    <input type="text" id="search" placeholder="Search locations..." oninput="filterList()">
+    <div class="filters">
+      <button class="filter-btn active" data-cat="all" onclick="setFilter('all')">All</button>
+      <button class="filter-btn" data-cat="stash" onclick="setFilter('stash')">Stashes</button>
+      <button class="filter-btn" data-cat="secret" onclick="setFilter('secret')">Secrets</button>
+      <button class="filter-btn" data-cat="mission" onclick="setFilter('mission')">Missions</button>
+      <button class="filter-btn" data-cat="safe" onclick="setFilter('safe')">Safes</button>
+    </div>
+    <div class="progress">
+      <span id="progress-text">0 / 0 found</span>
+      <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+    </div>
+    <div id="list"></div>
+    <p class="note">Official Rockstar map base. Positions approximate by region. Full lists (111+ stashes) on gtatown.com & gta6map.city. Search YouTube for clips. Fan project — not affiliated with Rockstar.</p>
+  </div>
+</div>
+<script>
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
+const map = L.map('map', {
+  crs: L.CRS.Simple,
+  minZoom: -1,
+  maxZoom: 2,
+  attributionControl: false
+});
+const bounds = [[0, 0], [1641, 1200]];
+L.imageOverlay('leonida_map_small.jpg', bounds).addTo(map);
+map.fitBounds(bounds);
+map.setMaxBounds([[-100, -100], [1741, 1300]]);
+
+const locations = [
+  {id:1, name:"Talking Parrot Stash (Three Sheets Liquor)", category:"stash", x:1150, y:2320, region:"Key Lento", desc:"Behind Three Sheets Liquor. Hop the fence into the Exotic Animals Front yard, talk to the red macaw, check the vent by the generator, then the back-room safe and till.", reward:"~$1,300–1,500 vent + ~$900 safe. Best early Chapter 1 cash.", how:"Alley → fence → clear yard → parrot → vent next to generator."},
+  {id:2, name:"Apollo Aggregates Warehouse", category:"stash", x:980, y:1980, region:"near Hamlet", desc:"South Vice-Dale warehouse with teddy-bear vans / Apollo Aggregates. Bodies already inside.", reward:"$13k–$20k cash/drugs + Leroy Rook card (~$6k pawn).", how:"East of Hamlet by rectangular tanks. Break gray door. Bring a car with trunk."},
+  {id:3, name:"Crab Research Outpost", category:"stash", x:520, y:1880, region:"Grassrivers / Pelican Valley", desc:"Crab lab with generator, PC and multiple safes/doors.", reward:"$11k+ including $10k marked bills + Crabshack VF5 SMG.", how:"Flip rear generator → PC password CLEAVES → Safe 0072 → Dock door 0212."},
+  {id:4, name:"Jason's Bedroom Floorboard Stash", category:"stash", x:1180, y:2260, region:"Key Lento", desc:"Loose floorboards near the bed in Jason's house. Use it to bank cash before you have a proper account.", reward:"Personal cash storage + family photos/lore.", how:"Interact with the floorboards in the bedroom."},
+  {id:5, name:"Donnie's Sunken Boat", category:"stash", x:400, y:2100, region:"Leonida / Watson Bay area", desc:"Sunken boat with cocaine in the rearmost deck hatch.", reward:"~$1,200 cocaine.", how:"Scuba required. Rear deck hatch."},
+  {id:6, name:"Kelly County UFO Abduction", category:"secret", x:620, y:880, region:"Kelly County", desc:"Night event. Drive alone after 2 AM and follow the hazard-light car into the blue beam.", reward:"Abduction cutscene + 'The Truth Is Out There' trophy.", how:"NW of Starlet Motel area."},
+  {id:7, name:"Circles of Hell House", category:"secret", x:340, y:1020, region:"North Port Gellhorn", desc:"Midnight–4 AM. Open the garage and say 'Rock On'.", reward:"Underworld arena + Goodwin Hellspawn Comshot 12, tattoo, van.", how:"Garage interaction at night."},
+  {id:8, name:"Sharktooth Island Russo Bunker", category:"secret", x:1280, y:380, region:"North of Waning Sands", desc:"Speak to Jose Bermudez first.", reward:"Russo's 1922 pistol + photo for next bunker.", how:"Door 010317, Safe 2975."},
+  {id:9, name:"Big Pine IAA Black Site", category:"secret", x:380, y:1620, region:"Mariana", desc:"SSW of Richardson Hunting Supplies. Pine-tree keypad.", reward:"Hauners Ridgway mini-tank + Cold War 556 + Brainwasher 1922.", how:"Keypad 085355 → restore power → control button → reception 090607."},
+  {id:10, name:"St. Lucia Lighthouse Ghosts", category:"secret", x:1420, y:340, region:"Little Hardin Island", desc:"10 PM–4 AM. Ghost ship around 1:30 AM. Bring scuba.", reward:"Ghost keepers (1909 argument), ghost ship, cursed knife.", how:"Night visit."},
+  {id:11, name:"Nuestra Señora de la Noche Shipwreck", category:"stash", x:1280, y:2480, region:"Leonida Keys", desc:"SE of Key Lento tip. One of the Key Lento wrecks.", reward:"7 treasures (part of 18 relics total).", how:"Scuba + Metal Detector. Kenton's boat helps."},
+  {id:12, name:"Father Scrumpy's Orchard Garage", category:"secret", x:420, y:680, region:"Kelly County", desc:"West of Manifest Canyon.", reward:"Unique Declasse Applesauce Bobcat pickup.", how:"Garage keypad 360782 (from ManlyGaze magazine)."},
+  {id:13, name:"Balsero Antenna-RV Bunker", category:"secret", x:920, y:1480, region:"Balsero", desc:"Trailer yard SW of Black Eagle Ammu-Nation. Floor hatch inside the antenna-covered RV.", reward:"Hauners H-AT rocket launcher + Conspiracist Type 9 SMG.", how:"Finish Chapter 1 'Building a Life' first."},
+  {id:14, name:"Capri Blood-Pentagram Warehouse", category:"secret", x:280, y:1720, region:"Capri", desc:"Drop a knocked-out NPC on the floor outline then burn it.", reward:"Secret demon exorcism encounter.", how:"Molotovs or gas can after placing the body."},
+  {id:15, name:"Dunk Robbery Stashes", category:"mission", x:680, y:1380, region:"Various trailer parks", desc:"After Slam Dunk. Three tips: Lost Vista, Scattered Pines, then 24/7 gas station.", reward:"Crystal meth bags and cash.", how:"Check map under Dunk's Robbery Tips. Sell the first two if the third doesn't appear."},
+  {id:16, name:"Brooks Boatworks Safe", category:"safe", x:320, y:980, region:"North Port Gellhorn", desc:"Kolt & Associates boatyard. Enter via gap in east fence.", reward:"Clunker 556 + safe cash (code 6823).", how:"Code from Stash House notebook / wall map."},
+  {id:17, name:"La Cascara Motel Safe", category:"safe", x:300, y:1100, region:"West Port Gellhorn", desc:"Kolt & Associates. Top-floor safe.", reward:"Cash (~$2,200) + Scrapper VF5C.", how:"Code 6969."},
+  {id:18, name:"Kingpin Bowling Safe", category:"safe", x:360, y:1150, region:"South Port Gellhorn", desc:"After Coffee Break / optional mission.", reward:"Gutterball Moreland 850 + cash.", how:"Code 0300."},
+  {id:19, name:"Shrooms Stash – Featherstone Islands", category:"stash", x:1100, y:280, region:"Lummox / Featherstone", desc:"Next to a tent.", reward:"~$300 shrooms.", how:"Look near the tent."},
+  {id:20, name:"Floating Cocaine Box – Frampton/Hyde Islands", category:"stash", x:1450, y:250, region:"Lummox", desc:"Under a floating box.", reward:"Three bags of cocaine.", how:"Swim or boat under the box."},
+  {id:21, name:"Gold Mine Pills – Bonanza", category:"stash", x:900, y:320, region:"Lummox / Bonanza", desc:"On the shelves inside.", reward:"Pills + collectible card.", how:"Enter the mine area."},
+  {id:22, name:"Weed in Fireplace – Moreau", category:"stash", x:1050, y:400, region:"Lummox / Moreau", desc:"Lots of weed and cash.", reward:"Weed + cash.", how:"Check the fireplace."},
+  {id:23, name:"Washing Machine Cocaine – Moreau", category:"stash", x:1080, y:420, region:"Lummox / Moreau", desc:"Blue container behind plank; packs in machine.", reward:"Two packs of cocaine.", how:"Break into the area."},
+  {id:24, name:"Hanging Sofa – North Gellhorn Hills", category:"stash", x:500, y:850, region:"Kelly", desc:"Shoot the sofa hanging under the bridge then sit on it.", reward:"$200.", how:"Under the bridge."},
+  {id:25, name:"Acid in Red Apartment – Port Gellhorn", category:"stash", x:380, y:1080, region:"Port Gellhorn", desc:"Bedroom of the red apartment.", reward:"~$190 acid.", how:"Enter the apartment."},
+  {id:26, name:"Stranded Boat Cocaine – Buckskin Swamp", category:"stash", x:600, y:1550, region:"Kelly / Buckskin Swamp", desc:"On a stranded boat.", reward:"3 half-kilos cocaine + machete.", how:"Approach the boat."},
+  {id:27, name:"Cocaine Lab – La Perle", category:"stash", x:1300, y:1250, region:"Vice-Dale / La Perle", desc:"2nd-floor apartment.", reward:"~$1,200 cocaine.", how:"Enter the lab apartment."},
+  {id:28, name:"Parachutes on Rooftop – La Perle / Dalton", category:"stash", x:1350, y:1280, region:"Vice-Dale", desc:"Free parachutes on building tops.", reward:"Parachute refills.", how:"Climb to the roof."},
+  {id:29, name:"Weed Grow – Aqua Stadium / Gloriana Key", category:"stash", x:1550, y:1600, region:"Gloriana Key", desc:"Secret grow on bottom level and top walkway.", reward:"Weed to sell.", how:"Behind shutter / top of seating."},
+  {id:30, name:"Purple Drank & Weed – Hamlet Roof", category:"stash", x:900, y:1920, region:"Hamlet", desc:"On the roof.", reward:"Two bottles purple drank + weed.", how:"Get onto the roof."},
+  {id:31, name:"Manatee Motel Safe / Cocaine", category:"stash", x:850, y:2050, region:"SW of Hamlet", desc:"Tiger motel area.", reward:"Over $1,000 safe + ~$640 cocaine.", how:"Check the rooms."},
+  {id:32, name:"SBW Hangar Stash (Mile Zero)", category:"stash", x:250, y:2400, region:"Mile Zero Air Station", desc:"Donnie's stash. Clue on back of flight schedule from Don Gone.", reward:"Bag of cash.", how:"Inside the SBW hangar."},
+  {id:33, name:"Waxman Island Chatfield Safe", category:"safe", x:1500, y:1350, region:"Waxman Island", desc:"Upstairs office.", reward:"Cash (disputed amounts).", how:"Code 5800."},
+  {id:34, name:"Marbelle Hotel Safe – Crosstown", category:"safe", x:1400, y:1400, region:"Vice City / Crosstown", desc:"Ground floor.", reward:"Crowex watch + cash.", how:"Code 955214."},
+  {id:35, name:"111 Loot Stashes Overview", category:"stash", x:1000, y:1400, region:"Statewide", desc:"Community maps track 111 numbered loot stashes (drugs, cash, gear, mailboxes, shipwrecks, etc.). Most in Mariana County (41). Key Lento is busiest district.", reward:"Weed, coke, pills, acid, shrooms, cash, weapons, scuba, cards.", how:"See gtatown.com/map/packages for the full interactive list with filters. Focus mode often highlights them."}
+];
+
+let markers = {};
+let currentFilter = 'all';
+let found = JSON.parse(localStorage.getItem('gta6-found') || '{}');
+
+function colorFor(cat) {
+  return cat === 'stash' ? '#4ecdc4' : cat === 'secret' ? '#ff6b35' : cat === 'mission' ? '#ffe66d' : '#c7f464';
+}
+
+function render() {
+  Object.values(markers).forEach(m => map.removeLayer(m));
+  markers = {};
+  const list = document.getElementById('list');
+  list.innerHTML = '';
+  const q = document.getElementById('search').value.toLowerCase();
+  const visible = locations.filter(l => 
+    (currentFilter === 'all' || l.category === currentFilter) &&
+    (l.name.toLowerCase().includes(q) || l.region.toLowerCase().includes(q) || l.desc.toLowerCase().includes(q))
+  );
+  let foundCount = 0;
+  visible.forEach(loc => {
+    const isFound = found[loc.id];
+    if (isFound) foundCount++;
+    const marker = L.circleMarker([loc.y, loc.x], {
+      radius: 7,
+      color: isFound ? '#555' : colorFor(loc.category),
+      fillColor: isFound ? '#555' : colorFor(loc.category),
+      fillOpacity: 0.85,
+      weight: 2
+    }).addTo(map);
+    const popup = `
+      <div class="popup-content">
+        <h3>${loc.name}</h3>
+        <p><strong>${loc.region}</strong> · ${loc.category}</p>
+        <p>${loc.desc}</p>
+        <p class="reward">${loc.reward}</p>
+        <p><em>${loc.how}</em></p>
+        <button class="found-btn" onclick="toggleFound(${loc.id})">${isFound ? 'Mark Unfound' : 'Mark Found'}</button>
+      </div>`;
+    marker.bindPopup(popup);
+    markers[loc.id] = marker;
+
+    const item = document.createElement('div');
+    item.className = 'location-item' + (isFound ? ' found' : '');
+    item.innerHTML = `<h3>${loc.name}</h3><p>${loc.region} · ${loc.reward.split('.')[0]}</p>${isFound ? '<span class="found-check">✓</span>' : ''}`;
+    item.onclick = () => {
+      map.setView([loc.y, loc.x], 1);
+      marker.openPopup();
+    };
+    list.appendChild(item);
+  });
+  const total = locations.length;
+  const totalFound = locations.filter(l => found[l.id]).length;
+  document.getElementById('progress-text').textContent = `${totalFound} / ${total} found`;
+  document.getElementById('progress-fill').style.width = (totalFound / total * 100) + '%';
+}
+
+function setFilter(cat) {
+  currentFilter = cat;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.toggle('active', b.dataset.cat === cat));
+  render();
+}
+
+function filterList() { render(); }
+
+function toggleFound(id) {
+  found[id] = !found[id];
+  localStorage.setItem('gta6-found', JSON.stringify(found));
+  render();
+  if (markers[id]) markers[id].openPopup();
+}
+
+render();
+
+let deferredPrompt;
+window.addEventListener('beforeinstallprompt', (e) => {
+  deferredPrompt = e;
+});
+</script>
+</body>
+</html>
