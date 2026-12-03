@@ -75,10 +75,10 @@ const map = L.map('map', {
   maxZoom: 2,
   attributionControl: false
 });
-const bounds = [[0, 0], [1641, 1200]];
+const bounds = [[0, 0], [1367, 1000]];
 L.imageOverlay('leonida_map_small.jpg', bounds).addTo(map);
 map.fitBounds(bounds);
-map.setMaxBounds([[-100, -100], [1741, 1300]]);
+map.setMaxBounds([[-100, -100], [1467, 1100]]);
 
 const locations = [
   {id:1, name:"Talking Parrot Stash (Three Sheets Liquor)", category:"stash", x:1150, y:2320, region:"Key Lento", desc:"Behind Three Sheets Liquor. Hop the fence into the Exotic Animals Front yard, talk to the red macaw, check the vent by the generator, then the back-room safe and till.", reward:"~$1,300–1,500 vent + ~$900 safe. Best early Chapter 1 cash.", how:"Alley → fence → clear yard → parrot → vent next to generator."},
